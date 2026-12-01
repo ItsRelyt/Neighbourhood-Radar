@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="theme-color" content="#2f4b7c">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Neighbourhood Radar</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light;--bg:#f6f4ef;--sf:#fff;--tx:#1d2330;--mu:#667085;--bd:#e4e0d6;--ac:#2f4b7c;--ac2:#e8eef8;--ok:#2d6a4f;--wa:#a35f00;--no:#a8322d}
+:root[data-t=dark]{color-scheme:dark;--bg:#12161d;--sf:#1b212b;--tx:#e9edf3;--mu:#98a2b3;--bd:#2a3240;--ac:#8fb0ea;--ac2:#232d40;--ok:#7bc4a0;--wa:#e2a94a;--no:#ef8a84}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+header{display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;background:var(--sf);border-bottom:1px solid var(--bd);z-index:5}
+h1{font-size:1rem;margin:0;white-space:nowrap}
+.srch{flex:1;display:flex;gap:6px;min-width:0}.srch input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
+.ib{border:1px solid var(--bd);background:var(--sf);border-radius:10px;padding:9px 12px;text-decoration:none;display:inline-block}.ib:hover{background:var(--ac2)}
+.pri{background:var(--ac);color:var(--bg);border-color:var(--ac);font-weight:600}
+main{flex:1;position:relative;min-height:0}#map{position:absolute;inset:0}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:46%;background:var(--sf);border-radius:18px 18px 0 0;box-shadow:0 8px 28px rgba(0,0,0,.2);display:flex;flex-direction:column;z-index:1000;transition:height .3s;padding-bottom:env(safe-area-inset-bottom,0px)}
+.sheet.big{height:84%}.grab{border:0;background:none;padding:8px;display:grid;place-items:center}.grab i{width:44px;height:5px;border-radius:3px;background:var(--bd)}
+.tabs{display:flex;gap:6px;padding:0 12px 8px;overflow-x:auto}.tab{border:1px solid var(--bd);background:none;border-radius:99px;padding:6px 14px;white-space:nowrap}
+.tab[aria-selected=true]{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.body{flex:1;overflow:auto;padding:4px 12px 16px}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--mu);font-size:.85rem;margin:0 0 10px}
+.card{border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px;background:var(--sf)}
+.card h3{margin:6px 0 4px;font-size:1rem}.card p{margin:4px 0;color:var(--mu);font-size:.92rem}.card p.t{color:var(--tx)}
+.badge{display:inline-block;font-size:.72rem;font-weight:700;text-transform:uppercase;padding:2px 9px;border-radius:99px;border:1px solid currentColor}
+.b-ok{color:var(--ok)}.b-wa{color:var(--wa)}.b-in{color:var(--ac)}.b-mu{color:var(--mu)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row .ib{font-size:.85rem;padding:7px 11px}
+.tl{border-left:2px solid var(--bd);margin:10px 0 0 6px;padding-left:12px;font-size:.85rem;color:var(--mu)}
+.sk{height:90px;border-radius:14px;margin-bottom:12px;background:linear-gradient(90deg,var(--bd),var(--ac2),var(--bd));background-size:200% 100%;animation:sh 1.3s linear infinite}@keyframes sh{to{background-position:-200% 0}}
+.empty{text-align:center;color:var(--mu);padding:24px 8px}.empty b{color:var(--tx);display:block}
+.err{border-color:var(--no)}
+dialog{border:1px solid var(--bd);border-radius:16px;background:var(--sf);color:var(--tx);width:min(560px,92vw);padding:16px}dialog::backdrop{background:rgba(10,14,22,.55)}
+dialog textarea,dialog input[type=text]{width:100%;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);margin-top:6px}dialog textarea{height:180px}
+.chk{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chk label{font-size:.82rem;border:1px solid var(--bd);border-radius:99px;padding:3px 10px}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:99px;z-index:3000;font-size:.9rem}
+.pin{width:18px;height:18px;border-radius:50%;background:var(--ac);border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,75,124,.25)}
+@media(min-width:820px){.sheet{left:12px;right:auto;top:12px;bottom:12px;height:auto;width:400px;border-radius:18px}.grab{display:none}}
+</style></head><body>
+<header><h1>Neighbourhood Radar</h1>
+<form class="srch" id="sf"><input id="q" type="search" placeholder="Address or suburb in Victoria" aria-label="Search an address in Victoria"><button class="ib pri">Go</button></form>
+<button class="ib" id="loc" aria-label="Use my location">◎</button><button class="ib" id="th" aria-label="Toggle dark mode">◐</button></header>
+<main><div id="map"></div>
+<section class="sheet" id="sh"><button class="grab" id="gr" aria-label="Expand or collapse"><i></i></button>
+<div class="tabs" role="tablist" id="tabs"></div><div class="body" id="bd" aria-live="polite"></div></section></main>
+<dialog id="dlg"></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+"use strict";
+/* planningalerts.com.au API key (free plan, 1,001 requests/day). Personal use only — the key is visible in this file. */
+const PA_KEY="pa_live_66d75333a5576bad8e389da70e566d65ae574eb4564be5cc1873432c50ca746f";
+const $=s=>document.querySelector(s),LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cap=s=>String(s||"").toLowerCase().replace(/(^|[\s(-])([a-z])/g,(m,a,c)=>a+c.toUpperCase());
+const rl=r=>r>=1000?r/1000+" km":r+" m",fmt=d=>d?new Date(d).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"}):"unknown";
+const safe=u=>/^https?:\/\//i.test(u||"")?u:"";
+const dist=(a,b,c,d)=>{const p=Math.PI/180;return Math.round(Math.hypot((d-b)*p*Math.cos((a+c)/2*p),(c-a)*p)*6371e3)};
+const toast=m=>{const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2400)};
+/* ---------- network layer: timeout, abort, retry, mirrors ---------- */
+async function getJSON(url,o={}){const{signal,ms=15000,init}=o;const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);
+ const on=()=>ac.abort();signal&&signal.addEventListener("abort",on);
+ try{const r=await fetch(url,{...init,signal:ac.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t);signal&&signal.removeEventListener("abort",on)}}
+async function firstOk(urls,make,signal){let e;for(const u of urls){if(signal&&signal.aborted)throw new Error("aborted");try{return await make(u)}catch(x){e=x}}throw e}
+/* ---------- state ---------- */
+const S={pt:null,r:LS.get("r",1000),tab:"nearby",works:[],apps:[],zone:null,place:null,st:{},err:null,tk:0,ac:null,saved:LS.get("saved",[]),watch:LS.get("watchData",{})};
+const VB=[-39.3,140.9,-33.9,150.1];
+document.documentElement.dataset.t=LS.get("theme",matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
+/* ---------- map ---------- */
+const map=L.map("map",{zoomControl:false}).setView([-37.81,144.96],11);L.control.zoom({position:"topright"}).addTo(map);
+let tile,tileErr=0,osmFallback=false;
+function setTiles(){tile&&tile.remove();const d=document.documentElement.dataset.t==="dark";
+ const u=osmFallback?"https://tile.openstreetmap.org/{z}/{x}/{y}.png":`https://{s}.basemaps.cartocdn.com/${d?"dark_all":"light_all"}/{z}/{x}/{y}{r}.png`;
+ tile=L.tileLayer(u,{attribution:"© OpenStreetMap contributors © CARTO",maxZoom:19}).addTo(map);
+ tile.on("tileerror",()=>{if(++tileErr===6&&!osmFallback){osmFallback=true;setTiles()}})}
+setTiles();
+const grp=L.layerGroup().addTo(map);let pinM,circ;
+const acc=()=>getComputedStyle(document.documentElement).getPropertyValue("--ac").trim();
+/* ---------- planning rules (zones + overlays) ---------- */
+const OVL={HO:["Heritage Overlay","Demolition, external changes and sometimes painting or tree removal need a permit."],NCO:["Neighbourhood Character Overlay","Extra controls protect street character, often on demolition and new buildings."],DDO:["Design and Development Overlay","Sets design rules such as height, setbacks or materials."],DPO:["Development Plan Overlay","A development plan must be approved before permits are granted."],VPO:["Vegetation Protection Overlay","Removing or lopping protected vegetation usually needs a permit."],ESO:["Environmental Significance Overlay","Protects waterways, habitat or landscape; works may need approval."],SLO:["Significant Landscape Overlay","Protects landscape character; works and tree removal may need a permit."],LSIO:["Land Subject to Inundation Overlay","Flood risk; building and works are assessed against flood levels."],SBO:["Special Building Overlay","Prone to overland flooding; building works need drainage authority input."],FO:["Floodway Overlay","High flood hazard; new buildings are generally restricted."],RFO:["Rural Floodway Overlay","Flood hazard on rural land; development is tightly controlled."],BMO:["Bushfire Management Overlay","Extreme bushfire risk; new buildings must meet bushfire standards."],EAO:["Environmental Audit Overlay","Possible past contamination; an audit may be needed before housing."],PAO:["Public Acquisition Overlay","Land may be acquired for a public purpose such as a road or rail project."],DCPO:["Development Contributions Plan Overlay","New development pays a levy towards local infrastructure."],ICO:["Infrastructure Contributions Overlay","New development pays towards infrastructure."],PO:["Parking Overlay","Changes the number of car spaces required."],SCO:["Specific Controls Overlay","Site-specific controls apply and can override normal rules."],EMO:["Erosion Management Overlay","Erosion risk; some works need a permit."],AEO:["Airport Environs Overlay","Aircraft noise or height limits affect what can be built."],MAEO:["Melbourne Airport Environs Overlay","Aircraft noise or height limits affect what can be built."],BFO:["Built Form Overlay","Sets built-form requirements such as height and setbacks."]};
+const ZN=[[/^NRZ/,"Protects established neighbourhood character; new homes are typically limited to two storeys."],[/^GRZ/,"Moderate-density housing, typically up to three storeys."],[/^RGZ/,"Higher-density housing close to services and transport."],[/^HCTZ/,"More housing and taller buildings around stations and centres."],[/^MUZ/,"A mix of homes, shops and offices, often at higher density."],[/^(C1Z|C2Z|B\dZ)/,"Shops, offices and commercial uses; housing may be allowed above ground."],[/^ACZ/,"Activity centre: larger buildings encouraged under a precinct plan."],[/^IN\dZ/,"Industrial land; homes are generally not allowed."],[/^(FZ|RAZ|RCZ)/,"Rural land with strong limits on subdividing and new homes."],[/^RLZ/,"Rural living: large lots with limited subdivision."],[/^LDRZ/,"Low-density residential on large lots."],[/^(PPRZ|PCRZ)/,"Public parks and conservation land; development is very limited."],[/^PUZ/,"Public use such as schools, hospitals, utilities or transport."],[/^UGZ/,"Land set aside for new suburbs under a precinct structure plan."],[/^TRZ/,"Land used for roads or transport infrastructure."],[/^TZ/,"Township: mixed homes and local businesses."],[/^(CCZ|DZ|CDZ|PDZ|SUZ)/,"A tailored zone — its schedule sets what is allowed."]];
+const zNote=c=>(ZN.find(([r])=>r.test(c))||[0,"See the planning scheme for what this zone allows."])[1];
+const VP=["https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/ArcGIS/rest/services/Vicmap_Planning/FeatureServer/","https://services6.arcgis.com/GB33F62SbDxJjwEL/ArcGIS/rest/services/Vicmap_Planning/FeatureServer/"];
+async function loadZone(lat,lng,signal){
+ const q=(b,l)=>getJSON(`${b}${l}/query?f=json&where=1%3D1&geometry=${lng},${lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false`,{signal}).then(j=>{if(j.error)throw new Error("arcgis");return j.features||[]});
+ return firstOk(VP,async b=>{const[z,o]=await Promise.all([q(b,3),q(b,2)]);
+  const g=k=>(z[0]?z[0].attributes:{})[k]??(z[0]?z[0].attributes[k.toUpperCase()]:undefined);
+  const at=f=>{const a=f.attributes,r={};for(const k in a)r[k.toLowerCase()]=a[k];return r};
+  const za=z[0]?at(z[0]):null,seen=new Set(),ov=[];
+  for(const f of o){const a=at(f),code=String(a.zone_code||a.scheme_code||""),k=(code.match(/^[A-Za-z]+/)||[""])[0].toUpperCase();if(!k||seen.has(k))continue;seen.add(k);
+   const m=OVL[k]||[(a.zone_description?cap(a.zone_description):k+" overlay"),"Extra planning controls apply — check the schedule in the planning scheme."];ov.push({label:m[0]===k+" overlay"?m[0]:m[0],note:m[1]})}
+  return{lga:za&&za.lga,code:za?String(za.zone_code||""):"",desc:za?cap(za.zone_description||za.zone_code):"",ov,has:!!za}},signal)}
+/* ---------- works (OpenStreetMap via Overpass, with mirrors) ---------- */
+const OP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"];
+async function loadWorks(lat,lng,r,signal){const a=`(around:${r},${lat},${lng})`;
+ const q=`[out:json][timeout:20];(nwr[railway~"^(construction|proposed)$"]${a};nwr[highway~"^(construction|proposed)$"]${a};nwr[building=construction]${a};nwr[landuse=construction]${a};nwr[proposed]${a};);out center tags 150;`;
+ const j=await firstOk(OP,u=>getJSON(u,{signal,ms:22000,init:{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)}}),signal);
+ const best=new Map();
+ for(const e of j.elements||[]){const t=e.tags||{},c=e.center||e;if(c.lat==null)continue;
+  const kind=(t.railway||t.construction==="rail")?"Rail":(t.highway?"Road":"Building / development");
+  const prop=[t.railway,t.highway].includes("proposed")||!!t.proposed&&!(t.railway==="construction"||t.highway==="construction"||t.building==="construction"||t.landuse==="construction");
+  const title=t.name||t.description||(t.operator?kind+" — "+t.operator:kind+" works"),status=prop?"Proposed":"Under construction",key=title+"|"+kind+"|"+status,d=dist(lat,lng,c.lat,c.lon??c.lng);
+  const o=best.get(key);if(o){o.n++;if(d<o.d){o.d=d;o.lat=c.lat;o.lng=c.lon}continue}
+  best.set(key,{id:"osm"+e.type+e.id,src:"osm",lat:c.lat,lng:c.lon,title,kind,status,tags:t,link:`https://www.openstreetmap.org/${e.type}/${e.id}`,d,n:1})}
+ return[...best.values()].sort((a,b)=>a.d-b.d)}
+/* ---------- council applications (PlanningAlerts, optional key) ---------- */
+async function loadApps(lat,lng,r,signal){const j=await getJSON(`https://api.planningalerts.com.au/api/applications?lat=${lat}&lng=${lng}&radius=${Math.min(r,20000)}&limit=200`,{signal,init:{headers:{Authorization:"Bearer "+PA_KEY}}});
+ const iso=d=>{const m=String(d||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:d||null};
+ const cl={GREEN:"b-ok",AMBER:"b-wa",RED:"b-in",PURPLE:"b-mu"};
+ return(j.data||[]).filter(x=>x.latitude!=null&&x.longitude!=null).map(x=>({id:"pa"+x.id,src:"pa",lat:x.latitude,lng:x.longitude,title:x.address,kind:"Planning application",status:x.status||"Lodged",cls:cl[x.traffic_light]||"b-mu",a:{address:x.address,description:x.description,council_reference:x.council_reference,date_received:iso(x.date_received)},council:x.council_name,link:safe(x.info_url),d:dist(lat,lng,x.latitude,x.longitude)})).sort((a,b)=>a.d-b.d)}
+/* ---------- place name ---------- */
+const placeCache=new Map();
+async function loadPlace(lat,lng,signal){const k=lat.toFixed(3)+","+lng.toFixed(3);if(placeCache.has(k))return placeCache.get(k);
+ const j=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1&lat=${lat}&lon=${lng}`,{signal});placeCache.set(k,j.address||{});return j.address||{}}
+const suburb=()=>{const p=S.place||{};return p.suburb||p.town||p.village||p.city||"your area"};
+const council=()=>cap(S.zone&&S.zone.lga)||(S.place&&(S.place.municipality||S.place.city||S.place.county))||"";
+/* ---------- orchestrator: each source loads independently ---------- */
+async function setPoint(lat,lng){if(!(lat>=VB[0]&&lat<=VB[2]&&lng>=VB[1]&&lng<=VB[3]))return toast("That's outside Victoria");
+ S.ac&&S.ac.abort();const ac=S.ac=new AbortController(),tk=++S.tk,sg=ac.signal;
+ Object.assign(S,{pt:{lat,lng},works:[],apps:[],zone:null,place:null,err:null,tab:"nearby",st:{zone:"load",works:"load",apps:PA_KEY?"load":"off",place:"load"}});
+ pinM&&pinM.remove();circ&&circ.remove();
+ pinM=L.marker([lat,lng],{draggable:true,keyboard:false,icon:L.divIcon({className:"",html:'<div class="pin"></div>',iconSize:[18,18]})}).addTo(map).on("dragend",e=>{const q=e.target.getLatLng();setPoint(q.lat,q.lng)});
+ circ=L.circle([lat,lng],{radius:S.r,color:acc(),weight:1.5,fillOpacity:.05}).addTo(map);
+ const mob=innerWidth<820;map.flyToBounds(circ.getBounds(),{duration:.6,paddingTopLeft:[mob?20:420,20],paddingBottomRight:[20,mob?Math.round(innerHeight*.5):20]});
+ try{history.replaceState(null,"",`#${lat.toFixed(5)},${lng.toFixed(5)},${S.r}`)}catch{}
+ grp.clearLayers();render();
+ const ck="radar:"+lat.toFixed(3)+","+lng.toFixed(3)+":"+S.r,fin=(k,ok,fn)=>p=>{if(tk!==S.tk)return;S.st[k]=ok?"ok":"fail";if(ok)fn(p);if(k==="works"&&ok)cacheSave(ck);if(k==="works"&&!ok){const c=LS.get(ck,null);if(c){S.works=c.works;S.zone=S.zone||c.zone;S.st.works="cached";S.cachedAt=c.t}}drawMarkers();render();if(!S.st.zone||k==="apps")checkWatch()};
+ const run=(k,pr,fn)=>pr.then(v=>fin(k,true,fn)(v),()=>fin(k,false)());
+ run("place",loadPlace(lat,lng,sg),v=>S.place=v);run("zone",loadZone(lat,lng,sg),v=>S.zone=v);run("works",loadWorks(lat,lng,S.r,sg),v=>S.works=v);
+ if(PA_KEY)run("apps",loadApps(lat,lng,S.r,sg),v=>S.apps=v)}
+function cacheSave(k){LS.set(k,{t:Date.now(),works:S.works,zone:S.zone});const ks=Object.keys(localStorage).filter(x=>x.startsWith("radar:"));if(ks.length>8)ks.map(x=>[x,(LS.get(x,{}).t||0)]).sort((a,b)=>a[1]-b[1]).slice(0,ks.length-8).forEach(([x])=>localStorage.removeItem(x))}
+const items=()=>[...S.apps,...S.works].sort((a,b)=>a.d-b.d);
+function drawMarkers(){grp.clearLayers();for(const i of items())L.circleMarker([i.lat,i.lng],{radius:8,weight:2,color:"#fff",fillColor:i.src==="pa"?"#a35f00":i.kind==="Rail"?"#2f4b7c":"#6b5b95",fillOpacity:.95}).addTo(grp).on("click",()=>{S.tab="nearby";render();$("#sh").classList.add("big");setTimeout(()=>document.getElementById(i.id)?.scrollIntoView({behavior:"smooth",block:"center"}),50)})}
+/* ---------- search ---------- */
+$("#sf").onsubmit=async e=>{e.preventDefault();const q=$("#q").value.trim();if(!q)return;
+ const m=q.match(/^(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)$/);if(m)return setPoint(+m[1],+m[2]);
+ S.err=null;S.pt=S.pt;toast("Searching…");
+ try{let r=await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&countrycodes=au&viewbox=140.9,-33.9,150.1,-39.3&bounded=1&q=${encodeURIComponent(q+(/vic/i.test(q)?"":", Victoria"))}`);
+  r=r.filter(x=>!x.address||!x.address.state||x.address.state==="Victoria");let p=r[0]&&[+r[0].lat,+r[0].lon];
+  if(!p){const j=await getJSON(`https://photon.komoot.io/api/?limit=5&bbox=140.9,-39.3,150.1,-33.9&q=${encodeURIComponent(q)}`);const f=(j.features||[]).find(x=>!x.properties.state||x.properties.state==="Victoria");p=f&&[f.geometry.coordinates[1],f.geometry.coordinates[0]]}
+  if(!p)return toast("No Victorian match — try adding the suburb");setPoint(p[0],p[1])}catch{toast("Address search is unavailable — tap the map to drop a pin")}};
+$("#loc").onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>setPoint(p.coords.latitude,p.coords.longitude),()=>toast("Location unavailable — tap the map instead"),{timeout:8000}):toast("Location not supported");
+map.on("click",e=>setPoint(e.latlng.lat,e.latlng.lng));
+$("#th").onclick=()=>{const n=document.documentElement.dataset.t==="dark"?"light":"dark";document.documentElement.dataset.t=n;LS.set("theme",n);setTiles();circ&&circ.setStyle({color:acc()})};
+$("#gr").onclick=()=>$("#sh").classList.toggle("big");
+/* ---------- rendering ---------- */
+const bc=s=>({"On notice":"b-wa",Proposed:"b-wa",Lodged:"b-ok"}[s]||"b-in");
+function summary(i){const m=(i.d<100?"under 100 m":i.d<1e3?`about ${Math.round(i.d/10)*10} m`:`about ${(i.d/1e3).toFixed(1)} km`)+" from your pin";
+ if(i.src==="pa"){const a=i.a;return`A planning application for ${esc(a.address)} is listed with the council as “${esc(i.status)}”. ${a.description?"The proposal: "+esc(a.description.slice(0,260))+". ":""}It is ${m}. Objections are usually only accepted during the public notice period, so check the council page for dates.`}
+ const w=i.kind==="Rail"?"Rail works or a proposed rail alignment":i.kind==="Road"?"Road works or a proposed road":"A building or site under construction or proposed";
+ return`${w} is mapped ${m}${i.n>1?` (${i.n} mapped segments)`:""}. ${i.status==="Proposed"?"It is mapped as proposed, so details and timing may change.":"Expect possible noise, trucks and temporary closures while works continue."} ${i.tags.operator?"Operator: "+esc(i.tags.operator)+". ":""}This comes from OpenStreetMap volunteers — confirm with the responsible authority.`}
+const tl=i=>i.src!=="pa"?"":`<div class="tl"><div>Received ${fmt(i.a.date_received)}</div></div>`;
+const card=i=>`<article class="card" id="${i.id}"><span class="badge ${i.cls||bc(i.status)}">${i.status}</span> <span class="badge b-mu">${esc(i.kind)}</span><h3>${esc(i.title)}</h3><p>${summary(i)}</p>${tl(i)}<div class="row"><button class="ib" data-a="${i.src==="pa"?"obj":"mp"}" data-i="${i.id}">${i.src==="pa"?"Draft objection":"Write to my MP"}</button><button class="ib" data-a="share" data-i="${i.id}">Share</button><button class="ib" data-a="watch" data-i="${i.id}">${S.watch[i.id]?"Watching ✓":"Watch"}</button><button class="ib" data-a="map" data-i="${i.id}">Locate</button>${i.link?`<a class="ib" href="${esc(i.link)}" target="_blank" rel="noopener">Source ↗</a>`:""}</div></article>`;
+function zoneCard(){const z=S.zone;if(S.st.zone==="load")return'<div class="sk"></div>';
+ if(S.st.zone==="fail"&&!z)return'<div class="card err"><p class="t">Planning zones couldn\'t be loaded right now.</p><div class="row"><button class="ib" data-a="retry">Try again</button></div></div>';
+ if(!z||!z.has)return'<div class="card"><span class="badge b-in">Planning rules at your pin</span><p>No planning zone is mapped at this point.</p></div>';
+ return`<article class="card"><span class="badge b-in">Planning rules at your pin</span><h3>${esc(z.desc||z.code)}</h3><p>${esc(zNote(z.code))}</p>${z.ov.length?z.ov.map(o=>`<p class="t"><b>${esc(o.label)}</b> — ${esc(o.note)}</p>`).join(""):"<p>No planning overlays are mapped here.</p>"}<div class="row"><a class="ib" target="_blank" rel="noopener" href="https://mapshare.vic.gov.au/vicplan/">Open VicPlan ↗</a></div><p style="font-size:.78rem">Vicmap Planning, State of Victoria (CC BY 4.0). Check the planning scheme before relying on this.</p></article>`}
+const TABS={nearby:"Nearby",dash:"Dashboard",reps:"My reps",setup:"Data & alerts"};
+function renderNearby(){let h="";
+ if(!S.pt)return`<div class="empty"><b>Drop a pin to begin</b>Search an address above, tap the map in Victoria, or use your location. No account — searches stay on this device.</div>`;
+ h+=`<p class="ctl" style="flex-basis:100%;color:var(--tx);margin-bottom:4px"><b>${esc(suburb())}</b>${council()?" · "+esc(council()):""}</p><div class="ctl"><label for="rr">Radius</label><input id="rr" type="range" min="250" max="10000" step="250" value="${S.r}" style="flex:1;min-width:110px"><b id="rv">${rl(S.r)}</b><button class="ib" data-a="area" style="padding:4px 10px">Share area</button></div>`;
+ h+=zoneCard();
+ if(S.st.works==="cached")h+=`<p class="ctl">Live works data didn't respond — showing the copy saved ${new Date(S.cachedAt).toLocaleString("en-AU")}.</p>`;
+ else if(S.st.works==="fail")h+=`<div class="card err"><p class="t">Works and projects data couldn't be reached and nothing is saved for this area.</p><div class="row"><button class="ib" data-a="retry">Try again</button></div></div>`;
+ if(S.st.apps==="fail")h+=`<p class="ctl">Council planning applications didn't respond.</p>`;
+ const l=items();
+ if(l.length)h+=l.map(card).join("");
+ else if(S.st.works==="load"||S.st.apps==="load")h+='<div class="sk"></div><div class="sk"></div>';
+ else if(S.st.works==="ok")h+=`<div class="empty"><b>Nothing mapped within ${rl(S.r)}</b>No works or applications found. Try a larger radius.</div>`;
+ return h}
+const wl=()=>Object.values(S.watch).map(x=>`<p class="t">${esc(x.title)}${x.end?" — notice closes "+fmt(x.end):""}</p>`).join("")||"<p>Nothing watched yet.</p>";
+function render(){$("#tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="tab" role="tab" aria-selected="${S.tab===k}" data-t="${k}">${v}</button>`).join("");
+ if(document.activeElement&&document.activeElement.id==="rr"&&S.tab==="nearby")return;
+ const b=$("#bd");let h="";const l=items();
+ if(S.tab==="nearby")h=renderNearby();
+ if(S.tab==="dash"){h=S.pt?`<div class="card"><h3>${esc(suburb())}</h3><p>Within ${rl(S.r)} of your pin:</p><p class="t">${l.length} mapped items · ${l.filter(i=>i.kind==="Rail").length} rail · ${S.apps.length} planning applications · ${l.filter(i=>i.status==="On notice").length} open for comment</p></div>`:`<div class="empty"><b>No area selected</b>Drop a pin to see stats.</div>`;
+  h+=`<h3 style="font-size:.95rem">Saved places</h3>`+(S.saved.length?S.saved.map((p,x)=>`<div class="card"><b>${esc(p.name)}</b><div class="row"><button class="ib" data-a="go" data-x="${x}">Open</button><button class="ib" data-a="del" data-x="${x}">Remove</button></div></div>`).join(""):`<p class="ctl">None yet.</p>`)+(S.pt?`<button class="ib pri" data-a="save">Save this location</button>`:"")}
+ if(S.tab==="reps"){const c=council();h=`<div class="card"><h3>State MP</h3><p>Enter your address on the Parliament's finder to see your Legislative Assembly and Council members.</p><div class="row"><a class="ib" target="_blank" rel="noopener" href="https://www.parliament.vic.gov.au/members/find-your-local-member">Find my MP ↗</a></div></div><div class="card"><h3>Local council${c?" — "+esc(c):""}</h3><p>Councillors, planning registers and objection forms are on your council's website.</p><div class="row"><a class="ib" target="_blank" rel="noopener" href="https://duckduckgo.com/?q=${encodeURIComponent((c||suburb())+" council planning applications")}">Council planning ↗</a><a class="ib" target="_blank" rel="noopener" href="https://www.vic.gov.au/find-your-council">Find my council ↗</a></div></div><div class="card"><h3>VCAT</h3><p>Check whether a planning decision has gone to the tribunal.</p><div class="row"><a class="ib" target="_blank" rel="noopener" href="https://www.vcat.vic.gov.au/case-search">VCAT case search ↗</a></div></div>`}
+ if(S.tab==="setup")h=`<div class="card"><h3>Alerts</h3><p>Each time you open the app, watched items are checked for notice periods closing within 7 days. Browser push needs a server, so it isn't included.</p>${wl()}</div><div class="card"><h3>Data sources</h3><p>Zones, overlays and council: Vicmap Planning (State of Victoria, CC BY 4.0). Works and proposed projects: OpenStreetMap contributors via Overpass (includes mapped Suburban Rail Loop and Big Build works). ${PA_KEY?"Planning applications: planningalerts.com.au.":"Council planning applications are not connected on this copy."} Address search: Nominatim / Photon. Coverage depends on what is mapped; confirm with the responsible authority.</p></div>`;
+ const k=b.scrollTop;b.innerHTML=h;b.scrollTop=k}
+$("#tabs").onclick=e=>{const t=e.target.closest("[data-t]");if(t){S.tab=t.dataset.t;render()}};
+$("#bd").addEventListener("input",e=>{if(e.target.id==="rr"){S.r=+e.target.value;LS.set("r",S.r);$("#rv").textContent=rl(S.r);clearTimeout(S._t);S._t=setTimeout(()=>S.pt&&setPoint(S.pt.lat,S.pt.lng),600)}});
+function share(d){navigator.share?navigator.share(d).catch(()=>{}):navigator.clipboard.writeText(d.text+" "+d.url).then(()=>toast("Copied to clipboard"),()=>toast("Couldn't copy"))}
+$("#bd").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,i=items().find(x=>x.id===b.dataset.i);
+ if(a==="retry")setPoint(S.pt.lat,S.pt.lng);
+ if(a==="map"&&i){map.flyTo([i.lat,i.lng],17);if(innerWidth<820)$("#sh").classList.remove("big")}
+ if(a==="share"&&i)share({title:"Neighbourhood Radar: "+i.title,text:`${i.status}: ${i.title} (${i.kind}).`,url:i.link||location.href});
+ if(a==="area")share({title:"Neighbourhood Radar — "+suburb(),text:"What's being planned and built near "+suburb(),url:location.href});
+ if(a==="watch"&&i){if(S.watch[i.id])delete S.watch[i.id];else S.watch[i.id]={title:i.title,end:i.a&&i.a.on_notice_to||null};LS.set("watchData",S.watch);render()}
+ if((a==="obj"||a==="mp")&&i)draft(i,a);
+ if(a==="save"){S.saved.push({name:suburb()+" ("+S.pt.lat.toFixed(3)+", "+S.pt.lng.toFixed(3)+")",lat:S.pt.lat,lng:S.pt.lng});LS.set("saved",S.saved);render()}
+ if(a==="go"){const p=S.saved[+b.dataset.x];S.tab="nearby";setPoint(p.lat,p.lng)}
+ if(a==="del"){S.saved.splice(+b.dataset.x,1);LS.set("saved",S.saved);render()}};
+function draft(i,mode){const dl=$("#dlg"),obj=mode==="obj",c=i.council||council()||"the responsible authority";
+ const opts=obj?["Neighbourhood character","Height and scale","Overlooking","Overshadowing","Traffic","Parking","Noise","Tree loss"]:["Construction noise and traffic","Access and road closures","Impacts on homes and amenity","Quality of consultation","Environmental impacts"];
+ dl.innerHTML=`<h3 style="margin:0">${obj?"Draft objection":"Write to your local MP"}</h3><p class="ctl">Nothing leaves this device until you send it.</p><input id="dn" type="text" placeholder="Your name" autocomplete="name"><input id="da" type="text" placeholder="Your address" autocomplete="street-address"><div class="chk">${opts.map((o,x)=>`<label><input type="checkbox" value="${x}" ${x<3?"checked":""}> ${o}</label>`).join("")}</div><textarea id="dt" aria-label="Message"></textarea><div class="row"><button class="ib pri" id="dc">Copy</button><a class="ib" id="dm" href="#">Open in email</a><button class="ib" id="dx">Close</button></div>`;
+ const up=()=>{const n=$("#dn").value.trim(),a=$("#da").value.trim(),sel=[...dl.querySelectorAll(".chk input:checked")].map(x=>"• "+opts[x.value]).join("\n")||"• (tick your concerns above)",ref=i.a&&i.a.council_reference?` (ref ${i.a.council_reference})`:"";
+  const t=obj?`To the Responsible Authority, ${c}\n\nRe: Planning application at ${i.title}${ref}\n\nI live nearby and object to this proposal. Please consider:\n${sel}\n\nPlease notify me of the decision and any VCAT proceedings.\n\nRegards,\n${n}\n${a}`:`Dear Member,\n\nI live in ${suburb()} and am writing about ${i.title} (${i.kind.toLowerCase()}, ${i.status.toLowerCase()}) near my home. My concerns are:\n${sel}\n\nCould you tell me what consultation is planned and raise these issues with the responsible Minister?\n\nRegards,\n${n}\n${a}`;
+  $("#dt").value=t;$("#dm").href="mailto:?subject="+encodeURIComponent((obj?"Objection: ":"Constituent concern: ")+i.title)+"&body="+encodeURIComponent(t)};
+ dl.oninput=up;up();$("#dc").onclick=()=>navigator.clipboard.writeText($("#dt").value).then(()=>toast("Copied"),()=>{$("#dt").select();toast("Press Ctrl/Cmd+C")});$("#dx").onclick=()=>dl.close();dl.showModal()}
+function checkWatch(){const soon=Object.values(S.watch).filter(x=>x.end&&new Date(x.end)>=new Date(new Date().toDateString())&&(new Date(x.end)-Date.now())/864e5<=7);if(soon.length&&!S._w){S._w=1;toast(soon.length+" watched notice"+(soon.length>1?"s":"")+" closing within 7 days")}}
+render();
+const hm=location.hash.match(/^#(-?\d+\.\d+),(-?\d+\.\d+),(\d+)$/);if(hm){S.r=Math.min(10000,Math.max(250,+hm[3]));setPoint(+hm[1],+hm[2])}
+addEventListener("offline",()=>toast("You're offline — saved data will be used where available"));
+</script></body></html>
